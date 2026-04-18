@@ -1,0 +1,305 @@
+{
+  "name": "Automated RAG Pipeline with Vector Storage and Retrieval",
+  "nodes": [
+    {
+      "parameters": {
+        "dataType": "binary",
+        "textSplittingMode": "custom",
+        "options": {}
+      },
+      "id": "ec35aa4a-f67a-49f4-bcfd-5915900cc812",
+      "name": "Load Documents",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        1184,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "chunkOverlap": 200,
+        "options": {}
+      },
+      "id": "9c81aa6c-1a80-4040-b425-d3f4d4c90918",
+      "name": "Chunk Text",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        1264,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "mongoCollection": {
+          "__rl": true,
+          "mode": "name",
+          "value": "embeddings"
+        },
+        "vectorIndexName": "vector_index",
+        "options": {}
+      },
+      "id": "5a1f3b83-2159-42db-962e-2bedc4202cd1",
+      "name": "Store Embeddings in MongoDB",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreMongoDBAtlas",
+      "typeVersion": 1.3,
+      "position": [
+        1344,
+        272
+      ],
+      "credentials": {
+        "mongoDb": {
+          "id": "og59Q6Moa38BZDLy",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "9ab46442-11e3-48dc-862f-c596d3cd396a",
+      "name": "Generate Embeddings (Insert)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1472,
+        512
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "eYFkGXStWQiQ8th2",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "query",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "4578465c-5963-4bb8-b6f0-4c33064c18db",
+      "name": "Query Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        256,
+        512
+      ],
+      "webhookId": "ab25a227-e7a5-4da4-930c-6819ec648ca5"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.query }}",
+        "options": {
+          "systemMessage": "You are a helpful AI assistant using retrieval (RAG).\n\nYou MUST follow these rules:\n\n1. Always use the available tool to retrieve relevant information.\n2. Only answer using the retrieved context.\n3. If no relevant information is found, respond with:\n   \"I don't know based on the provided data.\"\n\n4. Do NOT make up answers.\n5. Do NOT use prior knowledge.\n\nBe concise and accurate."
+        }
+      },
+      "id": "f790759b-8721-4a55-8779-6c97487cb551",
+      "name": "RAG Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        512,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "d65d3f92-1f39-4b88-a92d-e0aed5a43912",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        480,
+        528
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "eYFkGXStWQiQ8th2",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "retrieve relevant data",
+        "mongoCollection": {
+          "__rl": true,
+          "value": "embeddings",
+          "mode": "list",
+          "cachedResultName": "embeddings"
+        },
+        "vectorIndexName": "vector_index",
+        "options": {}
+      },
+      "id": "f106d466-ecb1-4ae2-85f5-32fc2d011d2c",
+      "name": "Retrieve from MongoDB",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreMongoDBAtlas",
+      "typeVersion": 1.3,
+      "position": [
+        704,
+        528
+      ],
+      "credentials": {
+        "mongoDb": {
+          "id": "og59Q6Moa38BZDLy",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "a1ff99c0-0857-4f4d-9366-f3b3c5b5dbea",
+      "name": "Generate Embeddings (Query)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        720
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "eYFkGXStWQiQ8th2",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ingest-documents",
+        "options": {}
+      },
+      "id": "238e97f4-b733-4b0a-9c14-380585f29c6e",
+      "name": "Document Ingestion Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        960,
+        288
+      ],
+      "webhookId": "d3e808fb-06a3-49eb-bc68-ee569b50c154"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Chunk Text": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Load Documents",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Documents": {
+      "ai_document": [
+        [
+          {
+            "node": "Store Embeddings in MongoDB",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Embeddings (Insert)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Store Embeddings in MongoDB",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Trigger": {
+      "main": [
+        [
+          {
+            "node": "RAG Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "RAG Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve from MongoDB": {
+      "ai_tool": [
+        [
+          {
+            "node": "RAG Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Embeddings (Query)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Retrieve from MongoDB",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Document Ingestion Trigger": {
+      "main": [
+        [
+          {
+            "node": "Store Embeddings in MongoDB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "30a2a3a2-8d6e-494a-8092-80f43e8aa665",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "cc9de3ead55b134cf36ea87d0f7773a919f2400f9dd1c617910ceb4129bae016"
+  },
+  "id": "Ri6E190n5s824lqP",
+  "tags": []
+}
